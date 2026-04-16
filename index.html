@@ -1,0 +1,2200 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>I.V Cover Art Studio</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/fabric.js/5.3.1/fabric.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.6.0/dist/tf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/body-pix@2.0.5/dist/body-pix.min.js"></script>
+
+
+    <style>
+body {
+    margin: 0;
+    font-family: Arial, sans-serif;
+    background: #121212;
+    color: #fff;
+    display: flex;
+    height: 100vh;
+    overflow: hidden;
+}
+
+.panel {
+    background: #1f1f1f;
+    padding: 10px;
+    overflow-y: auto;
+    border-right: 2px solid #333;
+}
+
+#tools {
+    width: 280px;
+}
+
+#layers {
+    width: 220px;
+    border-left: 2px solid #333;
+}
+
+#topbar {
+    position: absolute;
+    top: 0;
+    left: 280px;
+    right: 220px;
+    height: 40px;
+    background: #222;
+    display: flex;
+    align-items: center;
+    padding: 0 10px;
+    gap: 10px;
+    z-index: 10;
+}
+
+#canvas-container {
+    flex: 1;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #333;
+    position: relative;
+    margin-top: 40px;
+}
+
+canvas {
+    border: 2px solid #111;
+}
+
+button, select, input {
+    width: 100%;
+    margin-bottom: 8px;
+    padding: 6px;
+    border-radius: 5px;
+    border: none;
+    background: #333;
+    color: #fff;
+    cursor: pointer;
+}
+
+button:hover {
+    background: #ff3366;
+}
+
+#layer-list {
+    list-style: none;
+    padding: 0;
+    margin: 0;
+}
+#layer-list li {
+    padding: 5px;
+    margin-bottom: 2px;
+    background: #2a2a2a;
+    cursor: grab;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+#layer-list li.active {
+    background: #ff004c;
+}
+</style>
+</head>
+<body>
+
+
+
+<!-- Tools Panel -->
+<div id="tools" class="panel">
+    <h2><i class="fas fa-tools"></i> Tools & Assets</h2>
+
+    <label>Canvas Background Color</label>
+    <input type="color" id="canvasColor" value="#111111">
+
+    <label>Upload Background</label>
+    <input type="file" id="bgUpload">
+
+    <label>Upload Overlay / Asset</label>
+    <input type="file" id="assetUpload">
+
+    <hr>
+    <h2><i class="fas fa-font"></i> Text / Typography</h2>
+    <button onclick="addTitle()">Add Song Title</button>
+    <button onclick="addArtist()">Add Artist Name</button>
+
+    <label>Font Family</label>
+    <select id="fontFamily">
+        <option value="Arial">Arial</option>
+        <option value="Helvetica">Helvetica</option>
+        <option value="Times New Roman">Times New Roman</option>
+        <option value="Courier New">Courier New</option>
+        <option value="Georgia">Georgia</option>
+        <option value="Impact">Impact</option>
+        <option value="Verdana">Verdana</option>
+    </select>
+
+    <button onclick="toggleBold()">Bold</button>
+    <button onclick="toggleItalic()">Italic</button>
+    <button onclick="toggleUnderline()">Underline</button>
+
+    <label>Text Color</label>
+    <input type="color" id="fontColor" value="#ffffff">
+
+    <button onclick="toggleShadow()">Toggle Shadow</button>
+
+    <label>Font Size</label>
+    <input type="range" id="fontSize" min="20" max="300" value="80">
+
+    <label>Letter Spacing</label>
+    <input type="range" id="letterSpacing" min="0" max="50" value="0">
+
+    <label>Line Height</label>
+    <input type="range" id="lineHeight" min="0.5" max="5" step="0.05" value="1">
+
+    <label>Text Alignment</label>
+    <select id="textAlign">
+        <option value="left">Left</option>
+        <option value="center">Center</option>
+        <option value="right">Right</option>
+    </select>
+
+    <label>Opacity</label>
+    <input type="range" id="opacity" min="0" max="1" step="0.05" value="1">
+
+    <label>Rotation</label>
+    <input type="range" id="rotation" min="0" max="360" value="0">
+    <hr>
+    <label>Gradient Type</label>
+    <select id="gradientType">
+        <option value="linear">Linear</option>
+        <option value="radial">Radial</option>
+    </select>
+
+    <label>Gradient Start Color</label>
+    <input type="color" id="gradientStart" value="#ff004c">
+
+    <label>Gradient End Color</label>
+    <input type="color" id="gradientEnd" value="#0000ff">
+
+    <button onclick="applyGradient()">Apply Gradient</button>
+    <hr>
+
+    <h3>Asset Library</h3>
+    <div id="asset-library" style="display:flex; flex-wrap:wrap; gap:5px; max-height:200px; overflow-y:auto;"></div>
+    <button id="addAssetBtn">Add New Asset</button>
+    <button id="removeBgBtn">Remove Background</button>
+    <button onclick="applyGradient()">Apply Gradient</button>
+    <button onclick="applyGlow()">Apply Glow</button>
+
+    <hr>
+    <h3><i class="fas fa-th-large"></i> Templates</h3>
+    <div id="template-library" style="display:flex; flex-wrap:wrap; gap:5px; max-height:250px; overflow-y:auto;"></div>
+
+    <hr>
+    <h2><i class="fas fa-undo"></i> Undo / Redo</h2>
+    <button onclick="deleteObject()">Delete Selected</button>
+    <button onclick="centerObject()">Center Object</button>
+    <button onclick="clearCanvas()">Clear Canvas</button>
+    <button onclick="undo()">Undo</button>
+    <button onclick="redo()">Redo</button>
+    <hr>
+
+    <h2><i class="fas fa-download"></i> Export / Save</h2>
+    <button onclick="saveProject()">Save Project (.json)</button>
+    <button onclick="loadProject()">Load Project</button>
+    <button onclick="exportImage()">Export PNG 3000x3000</button>
+</div>
+
+<!-- Canvas -->
+<div id="canvas-container">
+    <canvas id="canvas" width="600" height="600"></canvas>
+</div>
+
+<!-- Layers Panel -->
+<div id="layers" class="panel">
+    <h2><i class="fas fa-layer-group"></i> Layers</h2>
+    <ul id="layer-list"></ul>
+    <button onclick="bringForward()">Bring Forward</button>
+    <button onclick="sendBackward()">Send Backward</button>
+    <button onclick="bringToFront()">Bring to Front</button>
+    <button onclick="sendToBack()">Send to Back</button>
+    <button onclick="duplicateLayer()">Duplicate Layer</button>
+    <button onclick="lockUnlockLayer()">Lock/Unlock</button>
+    <button onclick="hideShowLayer()">Hide/Show</button>
+    <hr>
+    <h2><i class="fas fa-paint-brush"></i> Paint Tools</h2>
+
+    <label>Brush Color</label>
+    <input type="color" id="brushColor" value="#ff004c">
+
+    <label>Brush Size</label>
+    <input type="range" id="brushSize" min="1" max="100" value="10">
+
+    <label>Brush Type</label>
+    <select id="brushType">
+        <option value="Pencil">Pencil</option>
+        <option value="Circle">Circle</option>
+        <option value="Spray">Spray</option>
+    </select>
+
+    <button id="togglePaint">Enable Paint Mode</button>
+    <button id="eraserBtn">Eraser</button>
+    <button id="clearPaint">Clear Paint Layer</button>
+    <hr>
+
+    <h3><i class="fas fa-shapes"></i> Shapes / Objects</h3>
+
+    <label>Fill Color</label>
+    <input type="color" id="shapeFill" value="#ff004c">
+
+    <label>Stroke Color</label>
+    <input type="color" id="shapeStroke" value="#000000">
+
+    <label>Stroke Width</label>
+    <input type="range" id="shapeStrokeWidth" min="0" max="20" value="2">
+
+    <label>Corner Radius (Rect)</label>
+    <input type="range" id="cornerRadius" min="0" max="100" value="0">
+
+    <br><br>
+
+    <button id="addRect">Add Rectangle</button>
+    <button id="addCircle">Add Circle</button>
+    <button id="addTriangle">Add Triangle</button>
+    <button id="addLine">Add Line</button>
+    <button id="addPolygon">Add Polygon</button>
+    <button id="addStar">Add Star</button>
+    <hr>
+    <h3><i class="fas fa-adjust"></i> Gradient / Effects</h3>
+
+    <label>Gradient Colors</label>
+    <input type="color" id="gradColor1" value="#ff004c">
+    <input type="color" id="gradColor2" value="#00ffcc">
+
+    <label>Glow Color</label>
+    <input type="color" id="glowColor" value="#ffff00">
+
+    <label>Glow Width</label>
+    <input type="number" id="glowWidth" value="10" min="1" max="100">
+
+
+    <button id="applyGradient">Apply Gradient</button>
+    <button id="applyGlow">Apply Glow</button>
+    <button id="applyBlendMode">Apply Blend Mode</button>
+    <hr>
+
+    <label>Texture URL</label>
+    <input type="text" id="textureURL" placeholder="Paste texture image URL">
+
+    <button onclick="applyTexture()">Apply Texture Overlay</button>
+    <hr>
+    <label>Blend Mode</label>
+    <select id="blendMode">
+        <option value="normal">Normal</option>
+        <option value="multiply">Multiply</option>
+        <option value="screen">Screen</option>
+        <option value="overlay">Overlay</option>
+        <option value="darken">Darken</option>
+        <option value="lighten">Lighten</option>
+    </select>
+
+    <button onclick="applyBlendMode()">Apply Blend Mode</button>
+    <hr>
+
+    <h3><i class="fas fa-image"></i> Image Tools</h3>
+
+    <button id="uploadImage">Upload Image</button>
+    <button id="replaceImage">Replace Selected</button>
+
+    <hr>
+
+    <label>Mask URL</label>
+    <input type="text" id="maskURL" placeholder="Paste mask image URL">
+
+    <button onclick="applyMask()">Apply Mask</button>
+    <hr>
+
+    <button id="flipX">Flip Horizontal</button>
+    <button id="flipY">Flip Vertical</button>
+
+    <label>Opacity</label>
+    <input type="range" id="imgOpacity" min="0" max="1" step="0.01" value="1">
+
+    <hr>
+
+    <label>Brightness</label>
+    <input type="range" id="brightness" min="-1" max="1" step="0.05" value="0">
+
+    <label>Contrast</label>
+    <input type="range" id="contrast" min="-1" max="1" step="0.05" value="0">
+
+    <label>Saturation</label>
+    <input type="range" id="saturation" min="-1" max="1" step="0.05" value="0">
+
+    <label>Blur</label>
+    <input type="range" id="blur" min="0" max="1" step="0.05" value="0">
+
+    <button id="resetFilters">Reset Adjustments</button>
+    <hr>
+
+    <h3><i class="fas fa-film"></i> Animation Tools</h3>
+
+    <label>Animation Type</label>
+    <select id="animationType">
+        <option value="fade">Fade In</option>
+        <option value="slideRight">Slide Right</option>
+        <option value="slideUp">Slide Up</option>
+        <option value="zoom">Zoom In</option>
+        <option value="rotate">Rotate</option>
+        <option value="pulse">Pulse</option>
+        <option value="bounce">Bounce</option>
+    </select>
+
+    <label>Duration (ms)</label>
+    <input type="number" id="animationDuration" value="1000">
+
+    <button id="playAnimation">Play</button>
+    <button id="stopAnimation">Stop</button>
+    <hr>
+    <label>Stroke Color</label>
+    <input type="color" id="strokeColor" value="#ffffff">
+
+    <label>Stroke Width</label>
+    <input type="range" id="strokeWidth" min="0" max="20" value="5">
+
+    <button onclick="applyGlowStroke()">Apply Glow/Stroke</button>
+    <hr>
+    <h3>Timeline</h3>
+
+    <label>Property</label>
+    <select id="animProperty">
+        <option value="left">X Position</option>
+        <option value="top">Y Position</option>
+        <option value="scaleX">Scale</option>
+        <option value="opacity">Opacity</option>
+        <option value="angle">Rotation</option>
+    </select>
+
+    <label>From</label>
+    <input type="number" id="animFrom">
+
+    <label>To</label>
+    <input type="number" id="animTo">
+
+    <label>Start (ms)</label>
+    <input type="number" id="animStart" value="0">
+
+    <label>End (ms)</label>
+    <input type="number" id="animEnd" value="1000">
+
+    <label><input type="checkbox" id="loopAnim"> Loop</label>
+
+    <button id="addKeyframe">Add Keyframe</button>
+    <button id="playTimeline">Play</button>
+    <button id="stopTimeline">Stop</button>
+    <!--<button id="exportGIF">Export GIF</button>
+    <button id="exportMP4">Export MP4</button>-->
+    <hr>
+
+    <h3>Distribute</h3>
+
+    <button id="distributeHorizontal">Distribute Horizontal</button>
+    <button id="distributeVertical">Distribute Vertical</button>
+    <hr>
+
+
+</div>
+
+<script>
+// Canvas setup
+const canvas = new fabric.Canvas('canvas', {
+    preserveObjectStacking: true
+});
+const EXPORT_SIZE = 3000;
+const SCALE = EXPORT_SIZE / 600;
+
+// History stack
+let history = [];
+let redoStack = [];
+function saveHistory() {
+    redoStack = [];
+    history.push(JSON.stringify(canvas));
+    if (history.length > 50) history.shift();
+}
+canvas.on('object:modified', saveHistory);
+canvas.on('object:added', saveHistory);
+
+// Undo/Redo
+function undo() {
+    if (history.length > 1) {
+        redoStack.push(history.pop());
+        canvas.loadFromJSON(history[history.length-1], canvas.renderAll.bind(canvas));
+        updateLayerPanel();
+    }
+}
+function redo() {
+    if (redoStack.length > 0) {
+        const state = redoStack.pop();
+        history.push(state);
+        canvas.loadFromJSON(state, canvas.renderAll.bind(canvas));
+        updateLayerPanel();
+    }
+}
+
+// Layer Panel
+const layerList = document.getElementById('layer-list');
+function updateLayerPanel() {
+    layerList.innerHTML = '';
+    canvas.getObjects().slice().reverse().forEach((obj, idx) => {
+        const li = document.createElement('li');
+        li.textContent = obj.type + (obj.text ? ': ' + obj.text : '');
+        li.className = canvas.getActiveObject() === obj ? 'active' : '';
+        li.onclick = () => { canvas.setActiveObject(obj); canvas.renderAll(); updateLayerPanel(); }
+        layerList.appendChild(li);
+    });
+}
+canvas.on('selection:updated', updateLayerPanel);
+canvas.on('selection:created', updateLayerPanel);
+canvas.on('selection:cleared', updateLayerPanel);
+canvas.on('object:modified', updateLayerPanel);
+canvas.on('object:added', updateLayerPanel);
+
+const fontFamilyEl = document.getElementById('fontFamily');
+const fontColorEl = document.getElementById('fontColor');
+const fontSizeEl = document.getElementById('fontSize');
+const letterSpacingEl = document.getElementById('letterSpacing');
+const lineHeightEl = document.getElementById('lineHeight');
+const textAlignEl = document.getElementById('textAlign');
+const opacityEl = document.getElementById('opacity');
+const rotationEl = document.getElementById('rotation');
+
+function getActiveText() {
+    const obj = canvas.getActiveObject();
+    if(obj && obj.type === 'textbox') return obj;
+    return null;
+}
+
+// Font Family
+fontFamilyEl.addEventListener('change', () => {
+    const text = getActiveText();
+    if(text) {
+        text.fontFamily = fontFamilyEl.value;
+        canvas.renderAll();
+    }
+});
+
+// Font Color
+fontColorEl.addEventListener('input', () => {
+    const text = getActiveText();
+    if(text) {
+        text.fill = fontColorEl.value;
+        canvas.renderAll();
+    }
+});
+
+// Font Size
+fontSizeEl.addEventListener('input', () => {
+    const text = getActiveText();
+    if(text) {
+        text.fontSize = parseInt(fontSizeEl.value);
+        canvas.renderAll();
+    }
+});
+
+// Letter Spacing
+letterSpacingEl.addEventListener('input', () => {
+    const text = getActiveText();
+    if(text) {
+        text.charSpacing = parseInt(letterSpacingEl.value);
+        canvas.renderAll();
+    }
+});
+
+// Line Height
+lineHeightEl.addEventListener('input', () => {
+    const text = getActiveText();
+    if(text) {
+        text.lineHeight = parseFloat(lineHeightEl.value);
+        canvas.renderAll();
+    }
+});
+
+// Text Alignment
+textAlignEl.addEventListener('change', () => {
+    const text = getActiveText();
+    if(text) {
+        text.textAlign = textAlignEl.value;
+        canvas.renderAll();
+    }
+});
+
+// Opacity
+opacityEl.addEventListener('input', () => {
+    const text = getActiveText();
+    if(text) {
+        text.opacity = parseFloat(opacityEl.value);
+        canvas.renderAll();
+    }
+});
+
+// Rotation
+rotationEl.addEventListener('input', () => {
+    const text = getActiveText();
+    if(text) {
+        text.angle = parseInt(rotationEl.value);
+        canvas.renderAll();
+    }
+});
+
+// Toggle Bold
+function toggleBold() {
+    const text = getActiveText();
+    if(text) {
+        text.fontWeight = text.fontWeight === 'bold' ? 'normal' : 'bold';
+        canvas.renderAll();
+    }
+}
+
+// Toggle Italic
+function toggleItalic() {
+    const text = getActiveText();
+    if(text) {
+        text.fontStyle = text.fontStyle === 'italic' ? 'normal' : 'italic';
+        canvas.renderAll();
+    }
+}
+
+// Toggle Underline
+function toggleUnderline() {
+    const text = getActiveText();
+    if(text) {
+        text.underline = !text.underline;
+        canvas.renderAll();
+    }
+}
+
+// Toggle Shadow (example shadow)
+function toggleShadow() {
+    const text = getActiveText();
+    if(text) {
+        text.shadow = text.shadow ? null : new fabric.Shadow({ color: '#000', blur: 10, offsetX: 3, offsetY: 3 });
+        canvas.renderAll();
+    }
+}
+
+// Update controls when selecting text
+canvas.on('selection:created', updateTextControls);
+canvas.on('selection:updated', updateTextControls);
+
+function updateTextControls() {
+    const text = getActiveText();
+    if(!text) return;
+
+    fontFamilyEl.value = text.fontFamily;
+    fontColorEl.value = text.fill || '#ffffff';
+    fontSizeEl.value = text.fontSize;
+    letterSpacingEl.value = text.charSpacing || 0;
+    lineHeightEl.value = text.lineHeight || 1;
+    textAlignEl.value = text.textAlign;
+    opacityEl.value = text.opacity || 1;
+    rotationEl.value = text.angle || 0;
+}
+
+
+// Bring to Front / Send to Back
+function bringToFront() {
+    const obj = canvas.getActiveObject();
+    if(obj) canvas.bringToFront(obj);
+    canvas.renderAll();
+    updateLayerPanel();
+}
+function sendToBack() {
+    const obj = canvas.getActiveObject();
+    if(obj) canvas.sendToBack(obj);
+    canvas.renderAll();
+    updateLayerPanel();
+}
+
+// Duplicate Layer
+function duplicateLayer() {
+    const obj = canvas.getActiveObject();
+    if(!obj) return;
+    obj.clone(function(clone){
+        clone.set({ left: obj.left + 20, top: obj.top + 20 });
+        canvas.add(clone);
+        canvas.setActiveObject(clone);
+        canvas.renderAll();
+        saveHistory();
+        updateLayerPanel();
+    });
+}
+
+// Lock/Unlock Layer
+function lockUnlockLayer() {
+    const obj = canvas.getActiveObject();
+    if(!obj) return;
+    obj.lockMovementX = !obj.lockMovementX;
+    obj.lockMovementY = !obj.lockMovementY;
+    obj.lockScalingX = !obj.lockScalingX;
+    obj.lockScalingY = !obj.lockScalingY;
+    obj.lockRotation = !obj.lockRotation;
+    obj.selectable = !obj.selectable;
+    canvas.renderAll();
+    updateLayerPanel();
+}
+
+// Hide/Show Layer
+function hideShowLayer() {
+    const obj = canvas.getActiveObject();
+    if(!obj) return;
+    obj.visible = !obj.visible;
+    canvas.renderAll();
+    updateLayerPanel();
+}
+
+// Call updateLayerPanel whenever canvas changes
+canvas.on('object:added', updateLayerPanel);
+canvas.on('object:modified', updateLayerPanel);
+canvas.on('object:removed', updateLayerPanel);
+canvas.on('selection:created', updateLayerPanel);
+canvas.on('selection:updated', updateLayerPanel);
+canvas.on('selection:cleared', updateLayerPanel);
+
+
+// Drag reorder with Sortable
+new Sortable(layerList, {
+    onEnd: function(evt) {
+        const objs = canvas.getObjects().slice().reverse();
+        const obj = objs[evt.oldIndex];
+        canvas.remove(obj);
+        canvas.insertAt(obj, objs.length - evt.newIndex -1);
+        canvas.renderAll();
+    }
+});
+
+// Upload Background
+document.getElementById('bgUpload').addEventListener('change', function(e){
+    const reader = new FileReader();
+    reader.onload = function(event){
+        fabric.Image.fromURL(event.target.result, function(img){
+            img.scaleToWidth(canvas.width);
+            canvas.setBackgroundImage(img, canvas.renderAll.bind(canvas));
+            saveHistory();
+        });
+    };
+    reader.readAsDataURL(e.target.files[0]);
+});
+
+// Upload Asset
+document.getElementById('assetUpload').addEventListener('change', function(e){
+    const reader = new FileReader();
+    reader.onload = function(event){
+        fabric.Image.fromURL(event.target.result, function(img){
+            img.scaleToWidth(200);
+            img.set({ left: 200, top: 200 });
+            canvas.add(img);
+        });
+    };
+    reader.readAsDataURL(e.target.files[0]);
+});
+
+// Tools
+
+function addTitle() {
+    const text = new fabric.Textbox("Song Title", { left:100, top:250, fontSize:80, fill:'#fff', fontWeight:'bold', width:400 });
+    canvas.add(text).setActiveObject(text);
+}
+function addArtist() {
+    const text = new fabric.Textbox("Artist Name", { left:150, top:350, fontSize:40, fill:'#fff', width:300 });
+    canvas.add(text).setActiveObject(text);
+}
+function addRectangle() {
+    const rect = new fabric.Rect({ width:200, height:200, fill:'#ff004c', left:200, top:200 });
+    canvas.add(rect);
+}
+function addCircle() {
+    const circle = new fabric.Circle({ radius:100, fill:'#00ffff', left:200, top:200 });
+    canvas.add(circle);
+}
+document.getElementById('fontSize').addEventListener('input', function(){
+    const obj = canvas.getActiveObject();
+    if(obj && obj.type==='textbox'){ obj.set('fontSize', parseInt(this.value)); canvas.renderAll(); }
+});
+document.getElementById('fontColor').addEventListener('input', function(){
+    const obj = canvas.getActiveObject();
+    if(obj){ obj.set('fill', this.value); canvas.renderAll(); }
+});
+document.getElementById('opacity').addEventListener('input', function(){
+    const obj = canvas.getActiveObject();
+    if(obj){ obj.set('opacity', parseFloat(this.value)); canvas.renderAll(); }
+});
+document.getElementById('rotation').addEventListener('input', function(){
+    const obj = canvas.getActiveObject();
+    if(obj){ obj.set('angle', parseInt(this.value)); canvas.renderAll(); }
+});
+document.getElementById('blendMode').addEventListener('change', function(){
+    const obj = canvas.getActiveObject();
+    if(obj){ obj.globalCompositeOperation = this.value; canvas.renderAll(); }
+});
+function toggleShadow(){
+    const obj = canvas.getActiveObject();
+    if(obj && obj.type==='textbox'){
+        obj.shadow ? obj.set('shadow', null) : obj.set('shadow', new fabric.Shadow({ color:'black', blur:10, offsetX:5, offsetY:5 }));
+        canvas.renderAll();
+    }
+}
+function applyGradient(){
+    const obj = canvas.getActiveObject();
+    if(obj && obj.type==='textbox'){
+        obj.set('fill', new fabric.Gradient({
+            type: 'linear',
+            coords: { x1:0, y1:0, x2:obj.width, y2:0 },
+            colorStops: [
+                { offset:0, color:'red' },
+                { offset:0.5, color:'yellow' },
+                { offset:1, color:'blue' }
+            ]
+        }));
+        canvas.renderAll();
+    }
+}
+function applyGlow(){
+    const obj = canvas.getActiveObject();
+    if(obj){
+        obj.shadow = new fabric.Shadow({ color:'cyan', blur:20, offsetX:0, offsetY:0 });
+        canvas.renderAll();
+    }
+}
+function deleteObject(){ const obj=canvas.getActiveObject(); if(obj) canvas.remove(obj); }
+function centerObject(){ const obj=canvas.getActiveObject(); if(obj){ obj.center(); canvas.renderAll(); } }
+function clearCanvas(){ canvas.clear(); saveHistory(); }
+function saveProject(){
+    const data = canvas.toJSON();
+    const blob = new Blob([JSON.stringify(data)], {type:'application/json'});
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(blob);
+    link.download = 'project.json';
+    link.click();
+}
+function loadProject(){
+    const input = document.createElement('input');
+    input.type='file';
+    input.accept='.json';
+    input.onchange = e => {
+        const file = e.target.files[0];
+        const reader = new FileReader();
+        reader.onload = function(ev){
+            canvas.loadFromJSON(ev.target.result, canvas.renderAll.bind(canvas));
+        };
+        reader.readAsText(file);
+    };
+    input.click();
+}
+
+// Layers operations
+function bringForward(){ const obj=canvas.getActiveObject(); if(obj) canvas.bringForward(obj); }
+function sendBackward(){ const obj=canvas.getActiveObject(); if(obj) canvas.sendBackwards(obj); }
+
+// Export
+function exportImage(){
+    const dataURL = canvas.toDataURL({ format:'png', multiplier:SCALE });
+    const link = document.createElement('a');
+    link.href = dataURL;
+    link.download='cover-art.png';
+    link.click();
+}
+
+// Auto-center guides (simple)
+canvas.on('object:moving', function(e){
+    const obj=e.target;
+    const threshold=10;
+    if(Math.abs(obj.left-canvas.width/2)<threshold) obj.left=canvas.width/2;
+    if(Math.abs(obj.top-canvas.height/2)<threshold) obj.top=canvas.height/2;
+});
+
+// Change canvas background color
+document.getElementById('canvasColor').addEventListener('input', function() {
+    const color = this.value;
+    canvas.setBackgroundColor(color, canvas.renderAll.bind(canvas));
+});
+
+const assets = [
+    'assets/smoke1.png',
+    'assets/fire1.png',
+    'assets/sticker1.png',
+    'assets/sticker2.png'
+];
+
+const libraryDiv = document.getElementById('asset-library');
+
+assets.forEach(src => {
+    const imgEl = document.createElement('img');
+    imgEl.src = src;
+    imgEl.style.width = '60px';
+    imgEl.style.height = '60px';
+    imgEl.style.cursor = 'pointer';
+    imgEl.style.border = '1px solid #333';
+    imgEl.addEventListener('click', () => addAssetToCanvas(src));
+    libraryDiv.appendChild(imgEl);
+});
+
+// Function to add asset to canvas
+function addAssetToCanvas(src) {
+    fabric.Image.fromURL(src, function(img){
+        img.scaleToWidth(150);
+        img.set({ left: 200, top: 200 });
+        canvas.add(img);
+        canvas.setActiveObject(img);
+    });
+}
+
+// Get references
+const addAssetBtn = document.getElementById('addAssetBtn');
+const assetLibraryDiv = document.getElementById('asset-library');
+
+// Function to handle asset upload
+addAssetBtn.addEventListener('click', () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*'; // only images
+    input.onchange = e => {
+        const file = e.target.files[0];
+        if (!file) return;
+
+        const reader = new FileReader();
+        reader.onload = function(ev) {
+            const src = ev.target.result;
+
+            // Create new asset in the library panel
+            const imgEl = document.createElement('img');
+            imgEl.src = src;
+            imgEl.style.width = '60px';
+            imgEl.style.height = '60px';
+            imgEl.style.cursor = 'pointer';
+            imgEl.style.border = '1px solid #333';
+            imgEl.style.margin = '2px';
+
+            // Click to add to canvas
+            imgEl.addEventListener('click', () => {
+                fabric.Image.fromURL(src, function(img){
+                    img.scaleToWidth(150);
+                    img.set({ left: 200, top: 200 });
+                    canvas.add(img);
+                    canvas.setActiveObject(img);
+                    saveHistory(); // optional: save history for undo
+                });
+            });
+
+            assetLibraryDiv.appendChild(imgEl);
+        };
+        reader.readAsDataURL(file);
+    };
+    input.click();
+});
+
+document.getElementById("removeBgBtn").addEventListener("click", async () => {
+
+    const obj = canvas.getActiveObject();
+
+    if (!obj || obj.type !== "image") {
+        alert("Select an image first");
+        return;
+    }
+
+    try {
+
+        // convert canvas image → blob
+        const dataURL = obj.toDataURL({ format: "png" });
+        const blob = await (await fetch(dataURL)).blob();
+
+        const formData = new FormData();
+        formData.append("image_file", blob);
+
+        alert("Removing background... please wait");
+
+        const response = await fetch("https://api.remove.bg/v1.0/removebg", {
+            method: "POST",
+            headers: {
+                "X-Api-Key": "q98p1kBPwAY46HFtxocjUXci"
+            },
+            body: formData
+        });
+
+        if (!response.ok) throw new Error("API failed");
+
+        const resultBlob = await response.blob();
+        const resultURL = URL.createObjectURL(resultBlob);
+
+        fabric.Image.fromURL(resultURL, img => {
+
+            img.set({
+                left: obj.left,
+                top: obj.top,
+                scaleX: obj.scaleX,
+                scaleY: obj.scaleY
+            });
+
+            canvas.remove(obj);
+            canvas.add(img);
+            canvas.setActiveObject(img);
+            canvas.renderAll();
+
+        });
+
+    } catch (err) {
+        console.error(err);
+        alert("Background removal failed");
+    }
+
+});
+
+
+
+
+
+let isPainting = false;
+let paintLayer = null;
+
+// Enable Paint Mode
+document.getElementById('togglePaint').addEventListener('click', () => {
+    isPainting = !isPainting;
+    if (isPainting) {
+        canvas.isDrawingMode = true;
+        document.getElementById('togglePaint').textContent = 'Disable Paint Mode';
+    } else {
+        canvas.isDrawingMode = false;
+        document.getElementById('togglePaint').textContent = 'Enable Paint Mode';
+    }
+});
+
+// Brush Color
+document.getElementById('brushColor').addEventListener('input', function(){
+    canvas.freeDrawingBrush.color = this.value;
+});
+
+// Brush Size
+document.getElementById('brushSize').addEventListener('input', function(){
+    canvas.freeDrawingBrush.width = parseInt(this.value);
+});
+
+// Brush Type
+document.getElementById('brushType').addEventListener('change', function(){
+    const type = this.value;
+    switch(type) {
+        case 'Pencil':
+            canvas.freeDrawingBrush = new fabric.PencilBrush(canvas);
+            break;
+        case 'Circle':
+            canvas.freeDrawingBrush = new fabric.CircleBrush(canvas);
+            break;
+        case 'Spray':
+            canvas.freeDrawingBrush = new fabric.SprayBrush(canvas);
+            break;
+    }
+    // Apply current color and size
+    canvas.freeDrawingBrush.color = document.getElementById('brushColor').value;
+    canvas.freeDrawingBrush.width = parseInt(document.getElementById('brushSize').value);
+});
+
+// Eraser Tool
+document.getElementById('eraserBtn').addEventListener('click', () => {
+    isPainting = true;
+    canvas.isDrawingMode = true;
+    const eraser = new fabric.EraserBrush(canvas);
+    eraser.width = parseInt(document.getElementById('brushSize').value);
+    canvas.freeDrawingBrush = eraser;
+    document.getElementById('togglePaint').textContent = 'Disable Paint Mode';
+});
+
+// Clear Paint Layer
+document.getElementById('clearPaint').addEventListener('click', () => {
+    const objects = canvas.getObjects();
+    for (let i = objects.length-1; i >= 0; i--) {
+        if (objects[i].type === 'path') canvas.remove(objects[i]);
+    }
+    canvas.renderAll();
+});
+
+document.addEventListener('keydown', function(e) {
+    const obj = canvas.getActiveObject();
+    const ctrl = e.ctrlKey || e.metaKey;
+    const shift = e.shiftKey;
+
+    // 🔒 IMPORTANT: If user is editing text, DO NOTHING
+    if (obj && obj.isEditing) {
+        return;
+    }
+
+    switch(e.key) {
+
+        case 'Delete':
+        case 'Backspace':
+            if(obj) {
+                canvas.remove(obj);
+                canvas.discardActiveObject();
+                canvas.renderAll();
+                updateLayerPanel();
+            }
+            break;
+
+        case 'z':
+        case 'Z':
+            if(ctrl && !shift) {
+                e.preventDefault();
+                undo();
+            }
+            break;
+
+        case 'y':
+        case 'Y':
+            if(ctrl && !shift) {
+                e.preventDefault();
+                redo();
+            }
+            break;
+
+        case 'd':
+        case 'D':
+            if(ctrl && obj) {
+                e.preventDefault();
+                obj.clone(function(clone){
+                    clone.set({ left: obj.left + 20, top: obj.top + 20 });
+                    canvas.add(clone);
+                    canvas.setActiveObject(clone);
+                    canvas.renderAll();
+                    saveHistory();
+                    updateLayerPanel();
+                });
+            }
+            break;
+
+        case 'ArrowUp':
+            if(ctrl && obj && !shift) {
+                e.preventDefault();
+                canvas.bringForward(obj);
+                canvas.renderAll();
+            } else if(ctrl && shift && obj) {
+                e.preventDefault();
+                canvas.bringToFront(obj);
+                canvas.renderAll();
+            }
+            break;
+
+        case 'ArrowDown':
+            if(ctrl && obj && !shift) {
+                e.preventDefault();
+                canvas.sendBackwards(obj);
+                canvas.renderAll();
+            } else if(ctrl && shift && obj) {
+                e.preventDefault();
+                canvas.sendToBack(obj);
+                canvas.renderAll();
+            }
+            break;
+
+        case 'p':
+        case 'P':
+            // Toggle paint mode
+            isPainting = !isPainting;
+            canvas.isDrawingMode = isPainting;
+            document.getElementById('togglePaint').textContent = isPainting ? 'Disable Paint Mode' : 'Enable Paint Mode';
+            break;
+
+        case 'e':
+        case 'E':
+            // Activate eraser
+            isPainting = true;
+            canvas.isDrawingMode = true;
+            const eraser = new fabric.EraserBrush(canvas);
+            eraser.width = parseInt(document.getElementById('brushSize').value);
+            canvas.freeDrawingBrush = eraser;
+            document.getElementById('togglePaint').textContent = 'Disable Paint Mode';
+            break;
+
+        case 'c':
+        case 'C':
+            if(ctrl && shift) {
+                e.preventDefault();
+                canvas.clear();
+                saveHistory();
+            }
+            break;
+    }
+
+    updateLayerPanel();
+});
+
+
+// Gradient / Effects Controls
+const gradType = document.getElementById('gradientType');
+const gradColor1 = document.getElementById('gradColor1');
+const gradColor2 = document.getElementById('gradColor2');
+const glowColor = document.getElementById('glowColor');
+const glowWidth = document.getElementById('glowWidth');
+const blendModeSelect = document.getElementById('blendMode');
+
+const applyGradientBtn = document.getElementById('applyGradient');
+const applyGlowBtn = document.getElementById('applyGlow');
+const applyBlendBtn = document.getElementById('applyBlendMode');
+
+applyGradientBtn.addEventListener('click', () => {
+    const obj = canvas.getActiveObject();
+    if(!obj) return;
+
+    const type = gradType.value;
+    const color1 = gradColor1.value;
+    const color2 = gradColor2.value;
+
+    let gradient;
+    if(type === 'linear') {
+        gradient = new fabric.Gradient({
+            type: 'linear',
+            gradientUnits: 'percentage',
+            coords: { x1: 0, y1: 0, x2: 0, y2: 1 },
+            colorStops: [
+                { offset: 0, color: color1 },
+                { offset: 1, color: color2 }
+            ]
+        });
+    } else {
+        gradient = new fabric.Gradient({
+            type: 'radial',
+            gradientUnits: 'percentage',
+            coords: { r1: 0, r2: 0.5, x1: 0.5, y1: 0.5, x2: 0.5, y2: 0.5 },
+            colorStops: [
+                { offset: 0, color: color1 },
+                { offset: 1, color: color2 }
+            ]
+        });
+    }
+
+    if(obj.type === 'text' || obj.type === 'textbox') {
+        obj.set('fill', gradient);
+    } else {
+        obj.set('fill', gradient);
+    }
+
+    canvas.renderAll();
+    saveHistory();
+});
+
+applyGlowBtn.addEventListener('click', () => {
+    const obj = canvas.getActiveObject();
+    if(!obj) return;
+
+    obj.set('shadow', new fabric.Shadow({
+        color: glowColor.value,
+        blur: parseInt(glowWidth.value),
+        offsetX: 0,
+        offsetY: 0
+    }));
+
+    canvas.renderAll();
+    saveHistory();
+});
+
+applyBlendBtn.addEventListener('click', () => {
+    const obj = canvas.getActiveObject();
+    if(!obj) return;
+
+    obj.globalCompositeOperation = blendModeSelect.value;
+    canvas.renderAll();
+    saveHistory();
+});
+
+document.getElementById('uploadImage').addEventListener('click', () => {
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+
+    input.onchange = e => {
+        const file = e.target.files[0];
+        const reader = new FileReader();
+
+        reader.onload = function(event) {
+            fabric.Image.fromURL(event.target.result, function(img) {
+                img.set({
+                    left: 200,
+                    top: 200,
+                    scaleX: 0.5,
+                    scaleY: 0.5
+                });
+
+                canvas.add(img);
+                canvas.setActiveObject(img);
+                canvas.renderAll();
+                updateLayerPanel();
+                saveHistory();
+            });
+        };
+
+        reader.readAsDataURL(file);
+    };
+
+    input.click();
+});
+document.getElementById('replaceImage').addEventListener('click', () => {
+    const obj = canvas.getActiveObject();
+    if (!obj || obj.type !== 'image') {
+        alert("Select an image first.");
+        return;
+    }
+
+    const input = document.createElement('input');
+    input.type = 'file';
+    input.accept = 'image/*';
+
+    input.onchange = e => {
+        const file = e.target.files[0];
+        const reader = new FileReader();
+
+        reader.onload = function(event) {
+            fabric.Image.fromURL(event.target.result, function(newImg) {
+
+                newImg.set({
+                    left: obj.left,
+                    top: obj.top,
+                    scaleX: obj.scaleX,
+                    scaleY: obj.scaleY,
+                    angle: obj.angle
+                });
+
+                canvas.remove(obj);
+                canvas.add(newImg);
+                canvas.setActiveObject(newImg);
+                canvas.renderAll();
+                updateLayerPanel();
+                saveHistory();
+            });
+        };
+
+        reader.readAsDataURL(file);
+    };
+
+    input.click();
+});
+document.getElementById('flipX').addEventListener('click', () => {
+    const obj = canvas.getActiveObject();
+    if (obj && obj.type === 'image') {
+        obj.toggle('flipX');
+        canvas.renderAll();
+        saveHistory();
+    }
+});
+
+document.getElementById('flipY').addEventListener('click', () => {
+    const obj = canvas.getActiveObject();
+    if (obj && obj.type === 'image') {
+        obj.toggle('flipY');
+        canvas.renderAll();
+        saveHistory();
+    }
+});
+
+document.getElementById('imgOpacity').addEventListener('input', function() {
+    const obj = canvas.getActiveObject();
+    if (obj && obj.type === 'image') {
+        obj.set('opacity', parseFloat(this.value));
+        canvas.renderAll();
+    }
+});
+fabric.Image.filters.Brightness = fabric.Image.filters.Brightness;
+fabric.Image.filters.Contrast = fabric.Image.filters.Contrast;
+fabric.Image.filters.Saturation = fabric.Image.filters.Saturation;
+fabric.Image.filters.Blur = fabric.Image.filters.Blur;
+
+function applyImageFilters() {
+    const obj = canvas.getActiveObject();
+    if (!obj || obj.type !== 'image') return;
+
+    obj.filters = [
+        new fabric.Image.filters.Brightness({
+            brightness: parseFloat(document.getElementById('brightness').value)
+        }),
+        new fabric.Image.filters.Contrast({
+            contrast: parseFloat(document.getElementById('contrast').value)
+        }),
+        new fabric.Image.filters.Saturation({
+            saturation: parseFloat(document.getElementById('saturation').value)
+        }),
+        new fabric.Image.filters.Blur({
+            blur: parseFloat(document.getElementById('blur').value)
+        })
+    ];
+
+    obj.applyFilters();
+    canvas.renderAll();
+}
+
+['brightness', 'contrast', 'saturation', 'blur']
+.forEach(id => {
+    document.getElementById(id).addEventListener('input', applyImageFilters);
+});
+
+document.getElementById('resetFilters').addEventListener('click', () => {
+    const obj = canvas.getActiveObject();
+    if (!obj || obj.type !== 'image') return;
+
+    obj.filters = [];
+    obj.applyFilters();
+
+    document.getElementById('brightness').value = 0;
+    document.getElementById('contrast').value = 0;
+    document.getElementById('saturation').value = 0;
+    document.getElementById('blur').value = 0;
+
+    canvas.renderAll();
+    saveHistory();
+});
+
+function getShapeOptions() {
+    return {
+        left: 200,
+        top: 200,
+        fill: document.getElementById('shapeFill').value,
+        stroke: document.getElementById('shapeStroke').value,
+        strokeWidth: parseInt(document.getElementById('shapeStrokeWidth').value)
+    };
+}
+
+// Rectangle
+document.getElementById('addRect').onclick = function() {
+    const options = getShapeOptions();
+    const radius = parseInt(document.getElementById('cornerRadius').value);
+
+    const rect = new fabric.Rect({
+        ...options,
+        width: 200,
+        height: 150,
+        rx: radius,
+        ry: radius
+    });
+
+    canvas.add(rect);
+    canvas.setActiveObject(rect);
+    canvas.renderAll();
+    updateLayerPanel();
+};
+
+// Circle
+document.getElementById('addCircle').onclick = function() {
+    const circle = new fabric.Circle({
+        ...getShapeOptions(),
+        radius: 75
+    });
+
+    canvas.add(circle);
+    canvas.setActiveObject(circle);
+    canvas.renderAll();
+    updateLayerPanel();
+};
+
+// Triangle
+document.getElementById('addTriangle').onclick = function() {
+    const triangle = new fabric.Triangle({
+        ...getShapeOptions(),
+        width: 150,
+        height: 150
+    });
+
+    canvas.add(triangle);
+    canvas.setActiveObject(triangle);
+    canvas.renderAll();
+    updateLayerPanel();
+};
+
+// Line
+document.getElementById('addLine').onclick = function() {
+    const line = new fabric.Line([50, 50, 250, 50], {
+        stroke: document.getElementById('shapeStroke').value,
+        strokeWidth: parseInt(document.getElementById('shapeStrokeWidth').value),
+        left: 200,
+        top: 200
+    });
+
+    canvas.add(line);
+    canvas.setActiveObject(line);
+    canvas.renderAll();
+    updateLayerPanel();
+};
+
+// Polygon
+document.getElementById('addPolygon').onclick = function() {
+    const polygon = new fabric.Polygon([
+        {x: 0, y: 0},
+        {x: 100, y: 0},
+        {x: 150, y: 100},
+        {x: 75, y: 150},
+        {x: 0, y: 100}
+    ], {
+        ...getShapeOptions()
+    });
+
+    canvas.add(polygon);
+    canvas.setActiveObject(polygon);
+    canvas.renderAll();
+    updateLayerPanel();
+};
+
+// Star
+document.getElementById('addStar').onclick = function() {
+    const points = 5;
+    const outerRadius = 80;
+    const innerRadius = 40;
+    const starPoints = [];
+
+    for (let i = 0; i < points * 2; i++) {
+        const angle = (i * Math.PI) / points;
+        const radius = i % 2 === 0 ? outerRadius : innerRadius;
+
+        starPoints.push({
+            x: radius * Math.sin(angle),
+            y: -radius * Math.cos(angle)
+        });
+    }
+
+    const star = new fabric.Polygon(starPoints, {
+        ...getShapeOptions(),
+        left: 300,
+        top: 300
+    });
+
+    canvas.add(star);
+    canvas.setActiveObject(star);
+    canvas.renderAll();
+    updateLayerPanel();
+};
+
+// Utility: get selected objects sorted by position
+function getSortedObjects(axis) {
+    const active = canvas.getActiveObject();
+
+    if (!active || active.type !== 'activeSelection') {
+        alert("Select multiple objects first (Shift + Click).");
+        return null;
+    }
+
+    const objects = active.getObjects();
+
+    return objects.sort((a, b) => {
+        return axis === 'horizontal'
+            ? a.left - b.left
+            : a.top - b.top;
+    });
+}
+
+// Distribute Horizontally
+document.getElementById('distributeHorizontal').onclick = function () {
+    const objects = getSortedObjects('horizontal');
+    if (!objects || objects.length < 3) return;
+
+    const first = objects[0];
+    const last = objects[objects.length - 1];
+
+    const totalSpace = last.left - first.left;
+    const spacing = totalSpace / (objects.length - 1);
+
+    objects.forEach((obj, index) => {
+        obj.set({
+            left: first.left + spacing * index
+        });
+        obj.setCoords();
+    });
+
+    canvas.renderAll();
+};
+
+// Distribute Vertically
+document.getElementById('distributeVertical').onclick = function () {
+    const objects = getSortedObjects('vertical');
+    if (!objects || objects.length < 3) return;
+
+    const first = objects[0];
+    const last = objects[objects.length - 1];
+
+    const totalSpace = last.top - first.top;
+    const spacing = totalSpace / (objects.length - 1);
+
+    objects.forEach((obj, index) => {
+        obj.set({
+            top: first.top + spacing * index
+        });
+        obj.setCoords();
+    });
+
+    canvas.renderAll();
+};
+
+const templates = [
+    {
+        name: "Trap Style",
+        setup: () => {
+            canvas.clear();
+            canvas.setBackgroundColor("#111111", canvas.renderAll.bind(canvas));
+            const rect = new fabric.Rect({ left:100, top:100, width:400, height:400, fill:"#ff004c" });
+            canvas.add(rect);
+            const text = new fabric.Textbox("Trap Vibes", { left:120, top:150, fontSize:60, fill:"#ffffff" });
+            canvas.add(text);
+        }
+    },
+    {
+        name: "Luxury Style",
+        setup: () => {
+            canvas.clear();
+            canvas.setBackgroundColor("#000000", canvas.renderAll.bind(canvas));
+            const circle = new fabric.Circle({ left:150, top:100, radius:200, fill:"#ffd700", opacity:0.7 });
+            canvas.add(circle);
+            const text = new fabric.Textbox("Luxury Beats", { left:160, top:200, fontSize:60, fill:"#ffffff" });
+            canvas.add(text);
+        }
+    },
+    {
+        name: "Gospel Style",
+        setup: () => {
+            canvas.clear();
+            canvas.setBackgroundColor("#ffffff", canvas.renderAll.bind(canvas));
+            const triangle = new fabric.Triangle({ left:100, top:150, width:400, height:300, fill:"#00aaff", opacity:0.5 });
+            canvas.add(triangle);
+            const text = new fabric.Textbox("Gospel Praise", { left:120, top:180, fontSize:50, fill:"#000000" });
+            canvas.add(text);
+        }
+    },
+    {
+        name: "Minimalist",
+        setup: () => {
+            canvas.clear();
+            canvas.setBackgroundColor("#f0f0f0", canvas.renderAll.bind(canvas));
+            const text = new fabric.Textbox("Minimal Cover", { left:100, top:200, fontSize:80, fill:"#333" });
+            canvas.add(text);
+        }
+    },
+    {
+        name: "Retro",
+        setup: () => {
+            canvas.clear();
+            canvas.setBackgroundColor("#ffdd00", canvas.renderAll.bind(canvas));
+            const rect = new fabric.Rect({ left:50, top:50, width:500, height:400, fill:"#ff3366" });
+            canvas.add(rect);
+            const text = new fabric.Textbox("Retro Vibes", { left:120, top:150, fontSize:60, fill:"#ffffff" });
+            canvas.add(text);
+        }
+    },
+    {
+        name: "Abstract",
+        setup: () => {
+            canvas.clear();
+            canvas.setBackgroundColor("#222222", canvas.renderAll.bind(canvas));
+            const circle1 = new fabric.Circle({ left:100, top:100, radius:80, fill:"#ff004c", opacity:0.7 });
+            const circle2 = new fabric.Circle({ left:200, top:200, radius:120, fill:"#00ffcc", opacity:0.5 });
+            canvas.add(circle1);
+            canvas.add(circle2);
+            const text = new fabric.Textbox("Abstract Art", { left:150, top:300, fontSize:50, fill:"#ffffff" });
+            canvas.add(text);
+        }
+    },
+    {
+        name: "Hip Hop",
+        setup: () => {
+            canvas.clear();
+            canvas.setBackgroundColor("#1a1a1a", canvas.renderAll.bind(canvas));
+            const rect = new fabric.Rect({ left:100, top:100, width:400, height:400, fill:"#ff0000", opacity:0.6 });
+            canvas.add(rect);
+            const text = new fabric.Textbox("Hip Hop Beats", { left:120, top:150, fontSize:60, fill:"#ffffff" });
+            canvas.add(text);
+        }
+    },
+    {
+        name: "Chill Lo-Fi",
+        setup: () => {
+            canvas.clear();
+            canvas.setBackgroundColor("#8ecae6", canvas.renderAll.bind(canvas));
+            const circle = new fabric.Circle({ left:150, top:150, radius:150, fill:"#219ebc", opacity:0.7 });
+            canvas.add(circle);
+            const text = new fabric.Textbox("Lo-Fi Chill", { left:180, top:220, fontSize:50, fill:"#ffffff" });
+            canvas.add(text);
+        }
+    },
+    {
+        name: "EDM",
+        setup: () => {
+            canvas.clear();
+            canvas.setBackgroundColor("#000000", canvas.renderAll.bind(canvas));
+            const triangle = new fabric.Triangle({ left:120, top:100, width:400, height:300, fill:"#ff33ff", opacity:0.6 });
+            canvas.add(triangle);
+            const text = new fabric.Textbox("EDM Party", { left:150, top:200, fontSize:60, fill:"#ffffff" });
+            canvas.add(text);
+        }
+    },
+    {
+        name: "Rock",
+        setup: () => {
+            canvas.clear();
+            canvas.setBackgroundColor("#111111", canvas.renderAll.bind(canvas));
+            const rect = new fabric.Rect({ left:80, top:80, width:450, height:400, fill:"#555555", opacity:0.7 });
+            canvas.add(rect);
+            const text = new fabric.Textbox("Rock On", { left:120, top:180, fontSize:60, fill:"#ff0000" });
+            canvas.add(text);
+        }
+    }
+];
+
+const templateLibraryDiv = document.getElementById('template-library');
+
+templates.forEach((template, index) => {
+    const div = document.createElement('div');
+    div.textContent = template.name;
+    div.style.padding = '5px';
+    div.style.background = '#222';
+    div.style.color = '#fff';
+    div.style.cursor = 'pointer';
+    div.style.border = '1px solid #333';
+    div.style.borderRadius = '5px';
+    div.style.textAlign = 'center';
+    div.style.width = '120px';
+    div.style.fontSize = '12px';
+
+    div.addEventListener('click', () => {
+        template.setup();
+        updateLayerPanel();
+    });
+
+    templateLibraryDiv.appendChild(div);
+});
+
+function getActiveObjects() {
+    const active = canvas.getActiveObject();
+    if (!active || active.type !== 'activeSelection') {
+        alert("Select multiple objects first (Shift + Click).");
+        return null;
+    }
+    return active.getObjects();
+}
+
+// Align Left
+document.getElementById('alignLeft').onclick = function() {
+    const objects = getActiveObjects();
+    if(!objects) return;
+    const minLeft = Math.min(...objects.map(o => o.left));
+    objects.forEach(obj => {
+        obj.set({ left: minLeft });
+        obj.setCoords();
+    });
+    canvas.renderAll();
+};
+
+// Align Center (Horizontal)
+document.getElementById('alignCenter').onclick = function() {
+    const objects = getActiveObjects();
+    if(!objects) return;
+    const avg = objects.reduce((sum, o) => sum + o.left + o.width/2, 0) / objects.length;
+    objects.forEach(obj => {
+        obj.set({ left: avg - obj.width/2 });
+        obj.setCoords();
+    });
+    canvas.renderAll();
+};
+
+// Align Right
+document.getElementById('alignRight').onclick = function() {
+    const objects = getActiveObjects();
+    if(!objects) return;
+    const maxRight = Math.max(...objects.map(o => o.left + o.width));
+    objects.forEach(obj => {
+        obj.set({ left: maxRight - obj.width });
+        obj.setCoords();
+    });
+    canvas.renderAll();
+};
+
+// Align Top
+document.getElementById('alignTop').onclick = function() {
+    const objects = getActiveObjects();
+    if(!objects) return;
+    const minTop = Math.min(...objects.map(o => o.top));
+    objects.forEach(obj => {
+        obj.set({ top: minTop });
+        obj.setCoords();
+    });
+    canvas.renderAll();
+};
+
+// Align Middle (Vertical)
+document.getElementById('alignMiddle').onclick = function() {
+    const objects = getActiveObjects();
+    if(!objects) return;
+    const avg = objects.reduce((sum, o) => sum + o.top + o.height/2, 0) / objects.length;
+    objects.forEach(obj => {
+        obj.set({ top: avg - obj.height/2 });
+        obj.setCoords();
+    });
+    canvas.renderAll();
+};
+
+// Align Bottom
+document.getElementById('alignBottom').onclick = function() {
+    const objects = getActiveObjects();
+    if(!objects) return;
+    const maxBottom = Math.max(...objects.map(o => o.top + o.height));
+    objects.forEach(obj => {
+        obj.set({ top: maxBottom - obj.height });
+        obj.setCoords();
+    });
+    canvas.renderAll();
+};
+
+let activeAnimation = null;
+
+function animateObject(obj, type, duration) {
+    if (!obj) {
+        alert("Select an object first.");
+        return;
+    }
+
+    switch(type) {
+
+        case "fade":
+            obj.set({ opacity: 0 });
+            canvas.renderAll();
+            obj.animate("opacity", 1, {
+                duration: duration,
+                onChange: canvas.renderAll.bind(canvas)
+            });
+            break;
+
+        case "slideRight":
+            const originalLeft = obj.left;
+            obj.set({ left: originalLeft - 200 });
+            canvas.renderAll();
+            obj.animate("left", originalLeft, {
+                duration: duration,
+                onChange: canvas.renderAll.bind(canvas)
+            });
+            break;
+
+        case "slideUp":
+            const originalTop = obj.top;
+            obj.set({ top: originalTop + 200 });
+            canvas.renderAll();
+            obj.animate("top", originalTop, {
+                duration: duration,
+                onChange: canvas.renderAll.bind(canvas)
+            });
+            break;
+
+        case "zoom":
+            obj.set({ scaleX: 0.1, scaleY: 0.1 });
+            canvas.renderAll();
+            obj.animate("scaleX", 1, {
+                duration: duration,
+                onChange: canvas.renderAll.bind(canvas)
+            });
+            obj.animate("scaleY", 1, {
+                duration: duration,
+                onChange: canvas.renderAll.bind(canvas)
+            });
+            break;
+
+        case "rotate":
+            obj.animate("angle", obj.angle + 360, {
+                duration: duration,
+                onChange: canvas.renderAll.bind(canvas)
+            });
+            break;
+
+        case "pulse":
+            obj.animate("scaleX", 1.3, {
+                duration: duration / 2,
+                onChange: canvas.renderAll.bind(canvas),
+                onComplete: () => {
+                    obj.animate("scaleX", 1, {
+                        duration: duration / 2,
+                        onChange: canvas.renderAll.bind(canvas)
+                    });
+                }
+            });
+            obj.animate("scaleY", 1.3, {
+                duration: duration / 2,
+                onChange: canvas.renderAll.bind(canvas),
+                onComplete: () => {
+                    obj.animate("scaleY", 1, {
+                        duration: duration / 2,
+                        onChange: canvas.renderAll.bind(canvas)
+                    });
+                }
+            });
+            break;
+
+        case "bounce":
+            const startTop = obj.top;
+            obj.animate("top", startTop - 100, {
+                duration: duration / 2,
+                onChange: canvas.renderAll.bind(canvas),
+                onComplete: () => {
+                    obj.animate("top", startTop, {
+                        duration: duration / 2,
+                        onChange: canvas.renderAll.bind(canvas)
+                    });
+                }
+            });
+            break;
+    }
+}
+
+// Play button
+document.getElementById("playAnimation").onclick = function() {
+    const obj = canvas.getActiveObject();
+    const type = document.getElementById("animationType").value;
+    const duration = parseInt(document.getElementById("animationDuration").value);
+
+    animateObject(obj, type, duration);
+};
+
+// Stop animation
+document.getElementById("stopAnimation").onclick = function() {
+    const obj = canvas.getActiveObject();
+    if (!obj) return;
+
+    obj.stop();
+    canvas.renderAll();
+};
+
+let timeline = [];
+let isPlaying = false;
+let animationFrameId = null;
+let startTime = null;
+
+/*
+{
+    objectId: obj.__uid,
+    property: "left" | "top" | "scaleX" | "opacity" | "angle",
+    from: number,
+    to: number,
+    start: ms,
+    end: ms,
+    easing: "linear"
+}
+*/
+
+
+fabric.Object.prototype.toObject = (function(toObject) {
+    return function() {
+        return fabric.util.object.extend(toObject.call(this), {
+            id: this.id
+        });
+    };
+})(fabric.Object.prototype.toObject);
+
+canvas.on('object:added', function(e) {
+    if (!e.target.id) {
+        e.target.id = 'obj_' + Date.now() + Math.floor(Math.random()*1000);
+    }
+});
+
+document.getElementById("addKeyframe").onclick = function() {
+    const obj = canvas.getActiveObject();
+    if (!obj) return alert("Select object first.");
+
+    const entry = {
+        objectId: obj.id,
+        property: document.getElementById("animProperty").value,
+        from: parseFloat(document.getElementById("animFrom").value),
+        to: parseFloat(document.getElementById("animTo").value),
+        start: parseInt(document.getElementById("animStart").value),
+        end: parseInt(document.getElementById("animEnd").value),
+        loop: document.getElementById("loopAnim").checked
+    };
+
+    timeline.push(entry);
+    alert("Keyframe Added!");
+};
+
+function playTimeline() {
+    if (timeline.length === 0) return;
+
+    isPlaying = true;
+    startTime = performance.now();
+
+    function animateFrame(now) {
+        if (!isPlaying) return;
+
+        let elapsed = now - startTime;
+
+        timeline.forEach(anim => {
+            const obj = canvas.getObjects().find(o => o.id === anim.objectId);
+            if (!obj) return;
+
+            if (elapsed >= anim.start && elapsed <= anim.end) {
+                let progress = (elapsed - anim.start) / (anim.end - anim.start);
+                let value = anim.from + (anim.to - anim.from) * progress;
+                obj.set(anim.property, value);
+            }
+
+            if (anim.loop && elapsed > anim.end) {
+                startTime = performance.now();
+            }
+        });
+
+        canvas.renderAll();
+        animationFrameId = requestAnimationFrame(animateFrame);
+    }
+
+    animationFrameId = requestAnimationFrame(animateFrame);
+}
+
+document.getElementById("playTimeline").onclick = playTimeline;
+
+document.getElementById("stopTimeline").onclick = function() {
+    isPlaying = false;
+    cancelAnimationFrame(animationFrameId);
+};
+
+function addEntranceAnimation(type) {
+    const obj = canvas.getActiveObject();
+    if (!obj) return;
+
+    if (type === "fadeIn") {
+        timeline.push({
+            objectId: obj.id,
+            property: "opacity",
+            from: 0,
+            to: 1,
+            start: 0,
+            end: 1000,
+            loop: false
+        });
+    }
+
+    if (type === "slideIn") {
+        timeline.push({
+            objectId: obj.id,
+            property: "left",
+            from: obj.left - 300,
+            to: obj.left,
+            start: 0,
+            end: 1000,
+            loop: false
+        });
+    }
+}
+
+document.getElementById("exportMP4").onclick = async function() {
+    const stream = canvas.lowerCanvasEl.captureStream(60);
+    const recorder = new MediaRecorder(stream);
+    const chunks = [];
+
+    recorder.ondataavailable = e => chunks.push(e.data);
+    recorder.onstop = e => {
+        const blob = new Blob(chunks, { type: "video/mp4" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = "animation.mp4";
+        a.click();
+    };
+
+    recorder.start();
+    playTimeline();
+
+    setTimeout(() => {
+        recorder.stop();
+        stopTimeline();
+    }, 5000);
+};
+
+function loadAnimatedTemplate() {
+    canvas.clear();
+    const text = new fabric.Textbox("NEW DROP", {
+        left: 200,
+        top: 200,
+        fontSize: 80,
+        fill: "#ff004c"
+    });
+    canvas.add(text);
+
+    timeline.push({
+        objectId: text.id,
+        property: "scaleX",
+        from: 0.2,
+        to: 1,
+        start: 0,
+        end: 1000,
+        loop: true
+    });
+
+    timeline.push({
+        objectId: text.id,
+        property: "scaleY",
+        from: 0.2,
+        to: 1,
+        start: 0,
+        end: 1000,
+        loop: true
+    });
+}
+
+document.getElementById("exportGIF").onclick = function() {
+    const gif = new GIF({ workers: 2, quality: 10 });
+
+    playTimeline();
+
+    let frameCount = 0;
+    const capture = setInterval(() => {
+        gif.addFrame(canvas.lowerCanvasEl, {copy:true, delay:100});
+        frameCount++;
+
+        if (frameCount >= 30) {
+            clearInterval(capture);
+            gif.on('finished', function(blob) {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement("a");
+                a.href = url;
+                a.download = "animation.gif";
+                a.click();
+            });
+            gif.render();
+        }
+    }, 100);
+};
+function loadAnimatedTemplate() {
+    canvas.clear();
+    const text = new fabric.Textbox("NEW DROP", {
+        left: 200,
+        top: 200,
+        fontSize: 80,
+        fill: "#ff004c"
+    });
+    canvas.add(text);
+
+    timeline.push({
+        objectId: text.id,
+        property: "scaleX",
+        from: 0.2,
+        to: 1,
+        start: 0,
+        end: 1000,
+        loop: true
+    });
+
+    timeline.push({
+        objectId: text.id,
+        property: "scaleY",
+        from: 0.2,
+        to: 1,
+        start: 0,
+        end: 1000,
+        loop: true
+    });
+}
+function applyGradient() {
+  const obj = canvas.getActiveObject();
+  if(!obj) return;
+
+  const type = document.getElementById('gradientType').value;
+  const startColor = document.getElementById('gradientStart').value;
+  const endColor = document.getElementById('gradientEnd').value;
+
+  if(obj.type === 'textbox') {
+    obj.set('fill', new fabric.Gradient({
+      type: type,
+      gradientUnits: 'percentage',
+      coords: { x1: 0, y1: 0, x2: 0, y2: 1 },
+      colorStops: [
+        { offset: 0, color: startColor },
+        { offset: 1, color: endColor }
+      ]
+    }));
+  } else if(obj.type === 'rect' || obj.type === 'circle' || obj.type === 'path') {
+    obj.set('fill', new fabric.Gradient({
+      type: type,
+      gradientUnits: 'percentage',
+      coords: { x1: 0, y1: 0, x2: 1, y2: 1 },
+      colorStops: [
+        { offset: 0, color: startColor },
+        { offset: 1, color: endColor }
+      ]
+    }));
+  }
+
+  canvas.renderAll();
+}
+
+function applyBlendMode() {
+  const obj = canvas.getActiveObject();
+  if(!obj) return;
+  obj.globalCompositeOperation = document.getElementById('blendMode').value;
+  canvas.renderAll();
+}
+
+function applyGlowStroke() {
+  const obj = canvas.getActiveObject();
+  if(!obj) return;
+  obj.stroke = document.getElementById('strokeColor').value;
+  obj.strokeWidth = parseInt(document.getElementById('strokeWidth').value);
+  obj.shadow = new fabric.Shadow({
+    color: obj.stroke,
+    blur: 20,
+    offsetX: 0,
+    offsetY: 0
+  });
+  canvas.renderAll();
+}
+
+function applyTexture() {
+  const obj = canvas.getActiveObject();
+  if(!obj) return;
+
+  const url = document.getElementById('textureURL').value;
+  fabric.Image.fromURL(url, function(img){
+    img.set({
+      left: 0, top: 0, scaleX: obj.width ? obj.width/img.width : 1,
+      scaleY: obj.height ? obj.height/img.height : 1, selectable: false
+    });
+    canvas.add(img);
+    img.clipPath = obj; // clip texture to object
+    canvas.renderAll();
+  });
+}
+
+async function generateAIBackground() {
+  const prompt = document.getElementById('aiPrompt').value;
+  if(!prompt) return;
+
+  const response = await fetch('YOUR_AI_API_ENDPOINT', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ prompt: prompt })
+  });
+  const data = await response.json();
+  const imageURL = data.url; // depends on your API response
+
+  fabric.Image.fromURL(imageURL, function(img){
+    img.set({ left:0, top:0, selectable:false, evented:false, scaleX: canvas.width/img.width, scaleY: canvas.height/img.height });
+    canvas.setBackgroundImage(img, canvas.renderAll.bind(canvas));
+  });
+
+  // Optional: auto-extract main colors for palette
+  // Use a library like Vibrant.js or ColorThief
+}
+
+function apply3DText() {
+  const obj = canvas.getActiveObject();
+  if(!obj || obj.type !== 'textbox') return;
+
+  const depth = parseInt(document.getElementById('depth3D').value);
+  const angle = parseInt(document.getElementById('lightAngle').value);
+
+  // Create a shadow to simulate 3D extrusion
+  obj.shadow = new fabric.Shadow({
+    color: '#000',
+    blur: depth,
+    offsetX: depth * Math.cos(angle * Math.PI / 180),
+    offsetY: depth * Math.sin(angle * Math.PI / 180)
+  });
+
+  canvas.renderAll();
+}
+
+
+</script>
+
+</body>
+</html>
